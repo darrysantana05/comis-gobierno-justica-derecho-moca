@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Comisión de Gobierno, Justicia y Derecho de la Juventud Otro Camino</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+  <style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:system-ui,-apple-system,sans-serif;background:#F0F4F8}</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useCallback, memo } = React;
+
+const DB="#0D2B5E",OR="#F47C1F",LB="#1A4A8F",BG="#F0F4F8",WH="#FFFFFF";
+const SK="gjd_v4",PK="gjd_pw";
+const DEFAULT_PW={admin:"Comision2025",com:"Comisionados2025"};
+const MONTHS=["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];
+const DOC_TYPES=["Informe","Proyecto de Ley","Resolución","Acta","Otro"];
+const PROJ_STATUSES=["En Revisión","En Consulta","Aprobado","Archivado"];
+const STATUS_MAP={
+  "En Revisión":{bg:"#FFF3CD",text:"#7A5C00",dot:"#F5A623"},
+  "En Consulta":{bg:"#D6EAF8",text:"#0A3D6B",dot:"#2E86C1"},
+  "Aprobado":{bg:"#D5F5E3",text:"#1A6B35",dot:"#27AE60"},
+  "Archivado":{bg:"#E8E8E8",text:"#555",dot:"#999"},
+};
+const PRIO_MAP={
+  "Urgente":{bg:"#FEE2E2",text:"#C0392B",dot:"#E74C3C"},
+  "Normal":{bg:"#D6EAF8",text:"#0A3D6B",dot:"#2E86C1"},
+  "Informativo":{bg:"#D5F5E3",text:"#1A6B35",dot:"#27AE60"},
+};
+const CAL_TIPO_MAP={
+  "Reunión":{bg:"#EBF5FF",text:"#0A6EBD"},
+  "Audiencia":{bg:"#FFF3CD",text:"#7A5C00"},
+  "Taller":{bg:"#D5F5E3",text:"#1A6B35"},
+  "Capacitación":{bg:"#E8D5F5",text:"#6B1A8A"},
+  "Otro":{bg:"#E8E8E8",text:"#555"},
+};
+
+const FIELDS={
+  projects:[
+    {k:"title",l:"Título",t:"text"},{k:"status",l:"Estado",t:"select",opts:PROJ_STATUSES},
+    {k:"date",l:"Fecha",t:"date"},{k:"description",l:"Descripción",t:"textarea"},
+    {k:"url",l:"URL / Enlace del Proyecto",t:"text"},
+  ],
+  sessions:[{k:"date",l:"Fecha",t:"date"},{k:"topic",l:"Tema",t:"text"},{k:"result",l:"Resultado",t:"text"}],
+  agenda:[
+    {k:"date",l:"Fecha",t:"date"},{k:"time",l:"Hora",t:"text"},
+    {k:"topic",l:"Tema",t:"text"},{k:"location",l:"Lugar",t:"text"},
+  ],
+  documents:[
+    {k:"title",l:"Título",t:"text"},{k:"date",l:"Fecha",t:"date"},
+    {k:"type",l:"Tipo",t:"select",opts:DOC_TYPES},{k:"url",l:"URL / Enlace",t:"text"},
+  ],
+  actas:[
+    {k:"numero",l:"Número de Acta",t:"text"},{k:"fecha",l:"Fecha",t:"date"},
+    {k:"titulo",l:"Título / Tema",t:"text"},{k:"participantes",l:"Comisionados Presentes",t:"textarea"},
+    {k:"resumen",l:"Resumen Ejecutivo",t:"textarea"},
+    {k:"adjunto",l:"URL de Descarga del Acta",t:"text"},
+  ],
+  docsInteres:[
+    {k:"titulo",l:"Título",t:"text"},{k:"fecha",l:"Fecha",t:"date"},
+    {k:"tipo",l:"Tipo de Documento",t:"select",opts:["Estudio","Informe Técnico","Propuesta","Normativa","Presentación","Otro"]},
+    {k:"descripcion",l:"Descripción",t:"textarea"},
+    {k:"url",l:"URL / Enlace de Descarga",t:"text"},
+  ],
+  comunicaciones:[
+    {k:"titulo",l:"Título",t:"text"},{k:"fecha",l:"Fecha",t:"date"},
+    {k:"prioridad",l:"Prioridad",t:"select",opts:["Informativo","Normal","Urgente"]},
+    {k:"contenido",l:"Contenido del Mensaje",t:"textarea"},
+  ],
+  calendarioInterno:[
+    {k:"titulo",l:"Título del Evento",t:"text"},{k:"fecha",l:"Fecha",t:"date"},
+    {k:"hora",l:"Hora",t:"text"},{k:"lugar",l:"Lugar",t:"text"},
+    {k:"tipo",l:"Tipo",t:"select",opts:["Reunión","Audiencia","Taller","Capacitación","Otro"]},
+    {k:"descripcion",l:"Descripción",t:"textarea"},
+  ],
+};
+
+const INIT={
+  projects:[
+    {id:1,title:"Anteproyecto de Ley de Permisos de Construcción",status:"En Revisión",date:"2025-05-10",description:"Reforma integral al proceso de permisología constructiva en Panamá.",url:""},
+    {id:2,title:"Proyecto de Ley de Transparencia Judicial",status:"En Consulta",date:"2025-04-22",description:"Fortalecimiento de la transparencia en el sistema judicial panameño.",url:""},
+  ],
+  sessions:[
+    {id:1,date:"2025-05-28",topic:"Revisión Anteproyecto de Permisología",result:"Aprobado en primera lectura"},
+    {id:2,date:"2025-05-14",topic:"Audiencia pública – Transparencia Judicial",result:"Recomendaciones recibidas"},
+  ],
+  agenda:[
+    {id:1,date:"2025-06-05",time:"09:00 AM",topic:"Segunda lectura – Ley de Permisos",location:"Sala 3, Asamblea Nacional"},
+    {id:2,date:"2025-06-12",time:"10:00 AM",topic:"Mesa de trabajo con MICI",location:"Sala 1, Asamblea Nacional"},
+  ],
+  documents:[
+    {id:1,title:"Informe de Sesión – Mayo 2025",date:"2025-05-30",type:"Informe",url:"#"},
+    {id:2,title:"Anteproyecto – Permisología v2.0",date:"2025-05-15",type:"Proyecto de Ley",url:"#"},
+  ],
+  actas:[
+    {id:1,numero:"001-2025",fecha:"2025-05-28",titulo:"Sesión Ordinaria – Revisión Permisología",participantes:"Diputado Darry, Diputada García, Diputado Morales",resumen:"Se aprobó en primera lectura el anteproyecto de ley de permisos de construcción.",adjunto:""},
+  ],
+  docsInteres:[],
+  comunicaciones:[],
+  calendarioInterno:[],
+};
+
+function fmt(d){if(!d)return"—";const[y,m,day]=d.split("-");return`${day}/${m}/${y}`;}
+
+// ── Componentes base ───────────────────────────────────────
+const Badge=memo(({status})=>{
+  const s=STATUS_MAP[status]||STATUS_MAP["Archivado"];
+  return <span style={{background:s.bg,color:s.text,borderRadius:20,padding:"3px 10px",fontSize:12,fontWeight:600,display:"inline-flex",alignItems:"center",gap:5}}>
+    <span style={{width:7,height:7,borderRadius:"50%",background:s.dot,display:"inline-block"}}/>{status}
+  </span>;
+});
+const StatCard=memo(({label,value,icon})=>
+  <div style={{background:WH,borderRadius:12,padding:"18px 22px",flex:1,minWidth:130,borderTop:`4px solid ${OR}`,boxShadow:"0 2px 8px rgba(0,0,0,0.07)"}}>
+    <div style={{fontSize:28,marginBottom:4}}>{icon}</div>
+    <div style={{fontSize:28,fontWeight:700,color:DB}}>{value}</div>
+    <div style={{fontSize:13,color:"#666",marginTop:2}}>{label}</div>
+  </div>
+);
+const EmptyState=memo(({text})=>
+  <div style={{textAlign:"center",padding:"40px 20px",color:"#aaa"}}>
+    <div style={{fontSize:36,marginBottom:10}}>📭</div><div>{text}</div>
+  </div>
+);
+const SectionHdr=memo(({title,btn,onAdd})=>
+  <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
+    <h3 style={{margin:0,color:DB,fontSize:16,fontWeight:700}}>{title}</h3>
+    {btn&&<button onClick={onAdd} style={{background:OR,color:WH,border:"none",borderRadius:8,padding:"6px 14px",cursor:"pointer",fontWeight:600,fontSize:13}}>+ Agregar</button>}
+  </div>
+);
+const IBox=memo(({label,value})=>
+  <div style={{marginBottom:14}}>
+    <div style={{fontWeight:700,color:DB,fontSize:12,textTransform:"uppercase",letterSpacing:0.5,marginBottom:4}}>{label}</div>
+    <div style={{background:"#F8FAFC",borderRadius:8,padding:"10px 12px",fontSize:14,color:"#333",border:"1px solid #E2E8F0"}}>{value||"—"}</div>
+  </div>
+);
+const TabBar=memo(({tabs,active,onSelect})=>
+  <div style={{display:"flex",gap:4,borderBottom:`2px solid #dde3ec`,marginBottom:22,overflowX:"auto"}}>
+    {tabs.map(t=><button key={t.k} onClick={()=>onSelect(t.k)}
+      style={{background:"none",border:"none",cursor:"pointer",padding:"10px 15px",fontWeight:active===t.k?700:500,color:active===t.k?OR:"#555",fontSize:14,borderBottom:active===t.k?`3px solid ${OR}`:"3px solid transparent",marginBottom:-2,whiteSpace:"nowrap"}}>
+      {t.label}
+    </button>)}
+  </div>
+);
+const Tbl=({children})=><div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:14}}>{children}</table></div>;
+const TH=({children})=><th style={{textAlign:"left",padding:"10px 14px",background:DB,color:WH,fontSize:12,fontWeight:700,letterSpacing:0.5,whiteSpace:"nowrap"}}>{children}</th>;
+const TD=({children})=><td style={{padding:"10px 14px",borderBottom:"1px solid #eee",verticalAlign:"middle"}}>{children}</td>;
+
+// ── EditModal con estado propio ─────────────────────────────
+const EditModal=memo(({modal,onSave,onClose})=>{
+  const [form,setForm]=useState({});
+  useEffect(()=>{if(modal)setForm(modal.item?{...modal.item}:{});},[modal]);
+  if(!modal)return null;
+  const{section}=modal;
+  const set=(k,v)=>setForm(prev=>({...prev,[k]:v}));
+  return(
+    <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.55)",zIndex:999,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}
+      onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
+      <div style={{background:WH,borderRadius:14,padding:28,width:"100%",maxWidth:520,boxShadow:"0 10px 40px rgba(0,0,0,0.2)",maxHeight:"90vh",overflowY:"auto"}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:20}}>
+          <h3 style={{margin:0,color:DB,fontSize:18}}>{modal.item?"Editar":"Agregar"}</h3>
+          <button onClick={onClose} style={{background:"none",border:"none",fontSize:24,cursor:"pointer",color:"#999"}}>×</button>
+        </div>
+        {FIELDS[section].map(f=>(
+          <div key={f.k} style={{marginBottom:14}}>
+            <label style={{display:"block",fontSize:13,fontWeight:600,color:"#444",marginBottom:5}}>{f.l}</label>
+            {f.t==="select"
+              ?<select value={form[f.k]||""} onChange={e=>set(f.k,e.target.value)}
+                  style={{width:"100%",padding:"8px 10px",borderRadius:8,border:"1px solid #ddd",fontSize:14,boxSizing:"border-box"}}>
+                  <option value="">Seleccionar...</option>
+                  {f.opts.map(o=><option key={o}>{o}</option>)}
+                </select>
+              :f.t==="textarea"
+              ?<textarea value={form[f.k]||""} onChange={e=>set(f.k,e.target.value)}
+                  style={{width:"100%",padding:"8px 10px",borderRadius:8,border:"1px solid #ddd",fontSize:14,minHeight:f.k==="contenido"?160:80,resize:"vertical",boxSizing:"border-box"}}/>
+              :<input type={f.t} value={form[f.k]||""} onChange={e=>set(f.k,e.target.value)}
+                  style={{width:"100%",padding:"8px 10px",borderRadius:8,border:"1px solid #ddd",fontSize:14,boxSizing:"border-box"}}/>
+            }
+          </div>
+        ))}
+        <div style={{display:"flex",gap:10,marginTop:20}}>
+          <button onClick={()=>onSave(section,modal.item,form)} style={{flex:1,background:DB,color:WH,border:"none",borderRadius:9,padding:"11px",cursor:"pointer",fontWeight:700,fontSize:15}}>Guardar</button>
+          <button onClick={onClose} style={{flex:1,background:"#f0f0f0",color:"#555",border:"none",borderRadius:9,padding:"11px",cursor:"pointer",fontWeight:600,fontSize:15}}>Cancelar</button>
+        </div>
+      </div>
+    </div>
+  );
+});
+
+// ── PwCard con estado propio ────────────────────────────────
+const PwCard=memo(({type,pw,onSave,label,icon})=>{
+  const [f,setF]=useState({cur:"",next:"",confirm:"",err:"",ok:false});
+  const set=(field,val)=>setF(prev=>({...prev,[field]:val,err:"",ok:false}));
+  function submit(){
+    if(f.cur!==pw[type]){setF(p=>({...p,err:"La contraseña actual es incorrecta.",ok:false}));return;}
+    if(f.next.length<6){setF(p=>({...p,err:"Mínimo 6 caracteres.",ok:false}));return;}
+    if(f.next!==f.confirm){setF(p=>({...p,err:"Las contraseñas no coinciden.",ok:false}));return;}
+    onSave(type,f.next);setF({cur:"",next:"",confirm:"",err:"",ok:true});
+  }
+  return(
+    <div style={{background:WH,borderRadius:14,padding:"22px 24px",boxShadow:"0 2px 10px rgba(0,0,0,0.07)",border:"1px solid #E8EEF5"}}>
+      <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:18}}>
+        <div style={{background:`linear-gradient(135deg,${DB},${LB})`,borderRadius:10,width:40,height:40,display:"flex",alignItems:"center",justifyContent:"center",fontSize:20}}>{icon}</div>
+        <div><div style={{fontWeight:700,color:DB,fontSize:15}}>{label}</div><div style={{fontSize:12,color:"#888"}}>Cambia la contraseña de acceso</div></div>
+      </div>
+      {[["cur","Contraseña actual"],["next","Nueva contraseña (mín. 6 caracteres)"],["confirm","Confirmar nueva contraseña"]].map(([field,ph])=>(
+        <input key={field} type="password" placeholder={ph} value={f[field]}
+          onChange={e=>set(field,e.target.value)} onKeyDown={e=>e.key==="Enter"&&submit()}
+          style={{width:"100%",padding:"9px 12px",borderRadius:8,border:"1.5px solid #ddd",fontSize:14,boxSizing:"border-box",marginBottom:8}}/>
+      ))}
+      {f.err&&<div style={{background:"#FEE2E2",color:"#C0392B",borderRadius:8,padding:"9px 12px",fontSize:13,marginBottom:10}}>⚠️ {f.err}</div>}
+      {f.ok&&<div style={{background:"#D5F5E3",color:"#1A6B35",borderRadius:8,padding:"9px 12px",fontSize:13,marginBottom:10}}>✅ Contraseña actualizada correctamente.</div>}
+      <button onClick={submit} style={{width:"100%",background:DB,color:WH,border:"none",borderRadius:9,padding:"11px",cursor:"pointer",fontWeight:700,fontSize:14,marginTop:4}}>Actualizar Contraseña</button>
+    </div>
+  );
+});
+
+// ── ActaModal ──────────────────────────────────────────────
+const ActaModal=memo(({actaId,actas,onClose})=>{
+  if(!actaId)return null;
+  const a=actas.find(x=>x.id===actaId);if(!a)return null;
+  return(
+    <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:998,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}
+      onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
+      <div style={{background:WH,borderRadius:16,width:"100%",maxWidth:640,maxHeight:"90vh",overflow:"hidden",display:"flex",flexDirection:"column",boxShadow:"0 10px 40px rgba(0,0,0,0.25)"}}>
+        <div style={{background:DB,color:WH,padding:"18px 24px",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+          <div><div style={{fontWeight:800,fontSize:16}}>📋 Acta N° {a.numero}</div><div style={{fontSize:12,opacity:0.75,marginTop:2}}>{a.titulo}</div></div>
+          <button onClick={onClose} style={{background:"rgba(255,255,255,0.15)",border:"none",color:WH,borderRadius:8,padding:"6px 12px",cursor:"pointer",fontSize:14}}>Cerrar</button>
+        </div>
+        <div style={{overflowY:"auto",padding:"22px 24px"}}>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14,marginBottom:4}}>
+            <IBox label="Fecha" value={fmt(a.fecha)}/><IBox label="Número de Acta" value={a.numero}/>
+          </div>
+          <IBox label="Comisionados Presentes" value={a.participantes}/>
+          <IBox label="Resumen Ejecutivo" value={a.resumen}/>
+          <div style={{marginTop:8}}>
+            {a.adjunto&&a.adjunto!=="#"&&a.adjunto
+              ?<a href={a.adjunto} target="_blank" rel="noreferrer"
+                  style={{display:"flex",alignItems:"center",justifyContent:"center",gap:10,background:OR,color:WH,textDecoration:"none",borderRadius:10,padding:"14px 24px",fontWeight:700,fontSize:16,boxShadow:"0 4px 12px rgba(244,124,31,0.35)"}}>
+                  📥 Descargar Acta
+                </a>
+              :<div style={{background:"#F8FAFC",border:"1px dashed #ccd",borderRadius:10,padding:"20px",textAlign:"center",color:"#aaa",fontSize:14}}>
+                  No hay documento disponible aún.
+                </div>
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+});
+
+// ── LoginModal ─────────────────────────────────────────────
+const LoginModal=memo(({show,loginType,pw,onSuccess,onClose})=>{
+  const [pass,setPass]=useState("");
+  const [err,setErr]=useState(false);
+  useEffect(()=>{if(!show){setPass("");setErr(false);}},[show]);
+  if(!show)return null;
+  function attempt(){
+    const ok=loginType==="admin"?pass===pw.admin:(pass===pw.com||pass===pw.admin);
+    if(ok){onSuccess(pass===pw.admin?"admin":"comisionado");}else setErr(true);
+  }
+  return(
+    <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.55)",zIndex:1000,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+      <div style={{background:WH,borderRadius:16,padding:32,width:320,boxShadow:"0 10px 40px rgba(0,0,0,0.2)"}}>
+        <div style={{textAlign:"center",marginBottom:22}}>
+          <div style={{fontSize:38}}>{loginType==="admin"?"🔐":"👥"}</div>
+          <h2 style={{margin:"10px 0 4px",color:DB,fontSize:18}}>{loginType==="admin"?"Panel Administrativo":"Acceso Comisionados"}</h2>
+          <p style={{margin:0,color:"#777",fontSize:13}}>{loginType==="admin"?"Solo para el equipo admin":"Área privada de la Comisión"}</p>
+        </div>
+        <input type="password" placeholder="Contraseña" value={pass} autoFocus
+          onChange={e=>{setPass(e.target.value);setErr(false);}} onKeyDown={e=>e.key==="Enter"&&attempt()}
+          style={{width:"100%",padding:"11px 14px",borderRadius:9,border:err?"2px solid #e74c3c":"1.5px solid #ddd",fontSize:15,boxSizing:"border-box",marginBottom:8}}/>
+        {err&&<p style={{color:"#e74c3c",fontSize:13,margin:"0 0 10px"}}>Contraseña incorrecta</p>}
+        <button onClick={attempt} style={{width:"100%",background:DB,color:WH,border:"none",borderRadius:9,padding:"12px",cursor:"pointer",fontWeight:700,fontSize:15,marginBottom:10}}>Ingresar</button>
+        <button onClick={onClose} style={{width:"100%",background:"#f0f0f0",color:"#555",border:"none",borderRadius:9,padding:"10px",cursor:"pointer",fontSize:14}}>Cancelar</button>
+      </div>
+    </div>
+  );
+});
+
+// ── App principal ──────────────────────────────────────────
+function App(){
+  const [data,setData]=useState(INIT);
+  const [pw,setPw]=useState(DEFAULT_PW);
+  const [loading,setLoading]=useState(true);
+  const [role,setRole]=useState("public");
+  const [showLogin,setShowLogin]=useState(false);
+  const [loginType,setLoginType]=useState("comisionado");
+  const [pubTab,setPubTab]=useState("proyectos");
+  const [privTab,setPrivTab]=useState("actas");
+  const [modal,setModal]=useState(null);
+  const [viewActa,setViewActa]=useState(null);
+
+  useEffect(()=>{
+    try{const r=localStorage.getItem(SK);if(r)setData(JSON.parse(r));}catch{}
+    try{const r=localStorage.getItem(PK);if(r)setPw(JSON.parse(r));}catch{}
+    setLoading(false);
+  },[]);
+
+  const saveData=useCallback(d=>{setData(d);try{localStorage.setItem(SK,JSON.stringify(d));}catch{}},[]);
+  const savePw=useCallback(p=>{setPw(p);try{localStorage.setItem(PK,JSON.stringify(p));}catch{}},[]);
+  const isAdmin=role==="admin",isCom=role==="comisionado"||role==="admin";
+
+  const handleSave=useCallback((section,item,form)=>{
+    const updated=item
+      ?{...data,[section]:data[section].map(x=>x.id===item.id?{...x,...form}:x)}
+      :{...data,[section]:[...data[section],{...form,id:Date.now()}]};
+    saveData(updated);setModal(null);
+  },[data,saveData]);
+
+  const handleDelete=useCallback((section,id)=>{
+    if(!window.confirm("¿Eliminar este elemento?"))return;
+    saveData({...data,[section]:data[section].filter(x=>x.id!==id)});
+  },[data,saveData]);
+
+  const handlePwSave=useCallback((type,newPw)=>{savePw({...pw,[type]:newPw});},[pw,savePw]);
+
+  function AdminBtns({section,item}){
+    return isAdmin?(
+      <div style={{display:"flex",gap:6}}>
+        <button onClick={()=>setModal({section,item})} style={{background:"#EBF5FF",color:"#0A6EBD",border:"none",borderRadius:6,padding:"4px 10px",cursor:"pointer",fontSize:12,fontWeight:600}}>Editar</button>
+        <button onClick={()=>handleDelete(section,item.id)} style={{background:"#FEE2E2",color:"#C0392B",border:"none",borderRadius:6,padding:"4px 10px",cursor:"pointer",fontSize:12,fontWeight:600}}>Eliminar</button>
+      </div>
+    ):null;
+  }
+
+  // ── Tabs ─────────────────────────────────────────────────
+  const PRIV_TABS=[
+    {k:"actas",          label:"📋 Actas"},
+    {k:"docsInteres",    label:"📁 Documentos de Interés"},
+    {k:"comunicaciones", label:"📬 Comunicaciones"},
+    {k:"calendarioInterno", label:"📅 Calendario Interno"},
+    ...(isAdmin?[
+      {k:"projects",  label:"📑 Proyectos de Ley"},
+      {k:"sessions",  label:"🗓️ Sesiones"},
+      {k:"agenda",    label:"📌 Agenda"},
+      {k:"documents", label:"📄 Documentos"},
+      {k:"config",    label:"⚙️ Contraseñas"},
+    ]:[]),
+  ];
+  const PUB_TABS=[
+    {k:"proyectos",label:"📋 Proyectos de Ley"},
+    {k:"sessions", label:"🗓️ Sesiones"},
+    {k:"agenda",   label:"📌 Agenda"},
+    {k:"documents",label:"📄 Documentos"},
+    {k:"mapa",     label:"🗺️ Mapa de Conflictividad"},
+  ];
+
+  // ── Secciones privadas ────────────────────────────────────
+  function PrivateContent(){
+
+    // ── Actas ──
+    if(privTab==="actas")return(
+      <div>
+        <SectionHdr title={`Actas de Reunión (${data.actas.length})`} btn={isAdmin} onAdd={()=>setModal({section:"actas",item:null})}/>
+        {!data.actas.length?<EmptyState text="No hay actas registradas."/>:
+        <div style={{display:"flex",flexDirection:"column",gap:12}}>
+          {data.actas.map(a=>(
+            <div key={a.id} style={{background:WH,borderRadius:12,padding:"16px 20px",boxShadow:"0 2px 8px rgba(0,0,0,0.07)",border:"1px solid #E8EEF5",display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:16}}>
+              <div style={{display:"flex",gap:14,alignItems:"flex-start",flex:1}}>
+                <div style={{background:`linear-gradient(135deg,${DB},${LB})`,color:WH,borderRadius:10,padding:"8px 10px",textAlign:"center",minWidth:54}}>
+                  <div style={{fontSize:11,fontWeight:800,opacity:0.8}}>ACTA</div>
+                  <div style={{fontSize:15,fontWeight:800}}>{a.numero&&a.numero.split("-")[0]}</div>
+                </div>
+                <div style={{flex:1}}>
+                  <div style={{fontWeight:700,color:DB,fontSize:15,marginBottom:4}}>{a.titulo}</div>
+                  <div style={{color:"#888",fontSize:13,marginBottom:6}}>📅 {fmt(a.fecha)} · 👥 {a.participantes&&a.participantes.split(",").length} comisionados</div>
+                  <div style={{color:"#555",fontSize:13,lineHeight:1.5}}>{a.resumen&&(a.resumen.length>120?a.resumen.substring(0,120)+"...":a.resumen)}</div>
+                </div>
+              </div>
+              <div style={{display:"flex",flexDirection:"column",gap:6,alignItems:"flex-end"}}>
+                <button onClick={()=>setViewActa(a.id)} style={{background:DB,color:WH,border:"none",borderRadius:7,padding:"6px 13px",cursor:"pointer",fontSize:12,fontWeight:700,whiteSpace:"nowrap"}}>Ver Acta</button>
+                <AdminBtns section="actas" item={a}/>
+              </div>
+            </div>
+          ))}
+        </div>}
+      </div>
+    );
+
+    // ── Documentos de Interés ──
+    if(privTab==="docsInteres")return(
+      <div>
+        <SectionHdr title={`Documentos de Interés (${data.docsInteres.length})`} btn={isCom} onAdd={()=>setModal({section:"docsInteres",item:null})}/>
+        {!data.docsInteres.length?<EmptyState text="No hay documentos cargados aún."/>:
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(260px,1fr))",gap:14}}>
+          {data.docsInteres.map(d=>(
+            <div key={d.id} style={{background:WH,borderRadius:12,padding:"16px 18px",boxShadow:"0 2px 8px rgba(0,0,0,0.07)",border:"1px solid #E8EEF5",display:"flex",flexDirection:"column",gap:10}}>
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:8}}>
+                <div style={{fontWeight:700,color:DB,fontSize:14,lineHeight:1.3}}>{d.titulo}</div>
+                {d.tipo&&<span style={{background:"#EBF5FF",color:"#0A6EBD",borderRadius:20,padding:"2px 8px",fontSize:11,fontWeight:600,whiteSpace:"nowrap",flexShrink:0}}>{d.tipo}</span>}
+              </div>
+              {d.descripcion&&<div style={{color:"#666",fontSize:13,lineHeight:1.5}}>{d.descripcion.length>100?d.descripcion.substring(0,100)+"...":d.descripcion}</div>}
+              <div style={{color:"#aaa",fontSize:12}}>📅 {fmt(d.fecha)}</div>
+              <div style={{display:"flex",gap:8,marginTop:"auto"}}>
+                {d.url&&d.url.length>3
+                  ?<a href={d.url} target="_blank" rel="noreferrer" style={{flex:1,background:OR,color:WH,textDecoration:"none",borderRadius:8,padding:"7px 12px",fontWeight:700,fontSize:13,textAlign:"center"}}>📥 Descargar</a>
+                  :<span style={{flex:1,background:"#f0f0f0",color:"#aaa",borderRadius:8,padding:"7px 12px",fontSize:13,textAlign:"center"}}>Sin enlace</span>}
+                {isAdmin&&<>
+                  <button onClick={()=>setModal({section:"docsInteres",item:d})} style={{background:"#EBF5FF",color:"#0A6EBD",border:"none",borderRadius:7,padding:"7px 10px",cursor:"pointer",fontSize:13}}>✏️</button>
+                  <button onClick={()=>handleDelete("docsInteres",d.id)} style={{background:"#FEE2E2",color:"#C0392B",border:"none",borderRadius:7,padding:"7px 10px",cursor:"pointer",fontSize:13}}>🗑️</button>
+                </>}
+              </div>
+            </div>
+          ))}
+        </div>}
+      </div>
+    );
+
+    // ── Comunicaciones Internas ──
+    if(privTab==="comunicaciones")return(
+      <div>
+        <SectionHdr title={`Comunicaciones Internas (${data.comunicaciones.length})`} btn={isAdmin} onAdd={()=>setModal({section:"comunicaciones",item:null})}/>
+        {!data.comunicaciones.length?<EmptyState text="No hay comunicaciones publicadas."/>:
+        <div style={{display:"flex",flexDirection:"column",gap:12}}>
+          {[...data.comunicaciones].sort((a,b)=>new Date(b.fecha)-new Date(a.fecha)).map(c=>{
+            const p=PRIO_MAP[c.prioridad]||PRIO_MAP["Normal"];
+            return(
+              <div key={c.id} style={{background:WH,borderRadius:12,padding:"18px 20px",boxShadow:"0 2px 8px rgba(0,0,0,0.07)",border:"1px solid #E8EEF5",borderLeft:`5px solid ${p.dot}`}}>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12,marginBottom:10}}>
+                  <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
+                    <div style={{fontWeight:700,color:DB,fontSize:15}}>{c.titulo}</div>
+                    <span style={{background:p.bg,color:p.text,borderRadius:20,padding:"2px 10px",fontSize:11,fontWeight:600}}>{c.prioridad}</span>
+                  </div>
+                  <div style={{display:"flex",alignItems:"center",gap:8,flexShrink:0}}>
+                    <span style={{color:"#aaa",fontSize:12}}>📅 {fmt(c.fecha)}</span>
+                    <AdminBtns section="comunicaciones" item={c}/>
+                  </div>
+                </div>
+                <div style={{color:"#444",fontSize:14,lineHeight:1.6,whiteSpace:"pre-wrap"}}>{c.contenido}</div>
+              </div>
+            );
+          })}
+        </div>}
+      </div>
+    );
+
+    // ── Calendario Interno ──
+    if(privTab==="calendarioInterno"){
+      const sorted=[...data.calendarioInterno].sort((a,b)=>new Date(a.fecha)-new Date(b.fecha));
+      return(
+        <div>
+          <SectionHdr title={`Calendario Interno (${data.calendarioInterno.length})`} btn={isAdmin} onAdd={()=>setModal({section:"calendarioInterno",item:null})}/>
+          {!sorted.length?<EmptyState text="No hay eventos en el calendario."/>:
+          <div style={{display:"flex",flexDirection:"column",gap:12}}>
+            {sorted.map(e=>{
+              const tc=CAL_TIPO_MAP[e.tipo]||CAL_TIPO_MAP["Otro"];
+              return(
+                <div key={e.id} style={{background:WH,borderRadius:12,padding:"16px 20px",boxShadow:"0 2px 8px rgba(0,0,0,0.07)",border:"1px solid #E8EEF5",display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:16}}>
+                  <div style={{display:"flex",gap:14,alignItems:"flex-start",flex:1}}>
+                    <div style={{background:`linear-gradient(135deg,${DB},${LB})`,color:WH,borderRadius:10,padding:"8px 12px",textAlign:"center",minWidth:54,flexShrink:0}}>
+                      <div style={{fontSize:18,fontWeight:800}}>{e.fecha&&e.fecha.split("-")[2]}</div>
+                      <div style={{fontSize:11,opacity:0.8}}>{e.fecha&&MONTHS[parseInt(e.fecha.split("-")[1])-1]}</div>
+                    </div>
+                    <div style={{flex:1}}>
+                      <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:4,flexWrap:"wrap"}}>
+                        <div style={{fontWeight:700,color:DB,fontSize:15}}>{e.titulo}</div>
+                        {e.tipo&&<span style={{background:tc.bg,color:tc.text,borderRadius:20,padding:"2px 8px",fontSize:11,fontWeight:600}}>{e.tipo}</span>}
+                      </div>
+                      <div style={{color:"#888",fontSize:13,marginBottom:e.descripcion?6:0}}>🕐 {e.hora} · 📍 {e.lugar}</div>
+                      {e.descripcion&&<div style={{color:"#555",fontSize:13,lineHeight:1.5}}>{e.descripcion}</div>}
+                    </div>
+                  </div>
+                  <AdminBtns section="calendarioInterno" item={e}/>
+                </div>
+              );
+            })}
+          </div>}
+        </div>
+      );
+    }
+
+    // ── Secciones solo admin ──
+    if(!isAdmin)return null;
+
+    if(privTab==="config")return(
+      <div>
+        <h3 style={{margin:"0 0 6px",color:DB,fontSize:16,fontWeight:700}}>⚙️ Gestión de Contraseñas</h3>
+        <p style={{margin:"0 0 22px",color:"#777",fontSize:13}}>Actualiza las contraseñas de acceso al panel.</p>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(280px,1fr))",gap:18}}>
+          <PwCard type="admin" label="Panel Administrador" icon="🛡️" pw={pw} onSave={handlePwSave}/>
+          <PwCard type="com"   label="Acceso Comisionados" icon="👥" pw={pw} onSave={handlePwSave}/>
+        </div>
+        <div style={{marginTop:20,background:"#FFF8E1",border:"1px solid #F5E18A",borderRadius:10,padding:"12px 16px",fontSize:13,color:"#7A5C00"}}>
+          ⚠️ <strong>Importante:</strong> Guarda las contraseñas en un lugar seguro.
+        </div>
+      </div>
+    );
+
+    const cfgMap={
+      projects:{title:`Proyectos de Ley (${data.projects.length})`,cols:["Título","Estado","Fecha","Enlace"],rows:data.projects,cells:p=>[<div><div style={{fontWeight:600,color:DB}}>{p.title}</div><div style={{color:"#777",fontSize:12}}>{p.description}</div></div>,<Badge status={p.status}/>,fmt(p.date),p.url&&p.url.length>3?<a href={p.url} target="_blank" rel="noreferrer" style={{color:OR,fontWeight:600,fontSize:13}}>Ver ↗</a>:<span style={{color:"#bbb"}}>—</span>]},
+      sessions:{title:`Sesiones (${data.sessions.length})`,cols:["Fecha","Tema","Resultado"],rows:data.sessions,cells:s=>[<span style={{fontWeight:600,color:DB}}>{fmt(s.date)}</span>,s.topic,<span style={{color:"#1a6b35",fontSize:13}}>✓ {s.result}</span>]},
+      agenda:{title:"Agenda",cols:["Fecha","Hora","Tema","Lugar"],rows:data.agenda,cells:a=>[fmt(a.date),a.time,a.topic,a.location]},
+      documents:{title:`Documentos (${data.documents.length})`,cols:["Título","Tipo","Fecha","Enlace"],rows:data.documents,cells:d=>[<span style={{fontWeight:600}}>📄 {d.title}</span>,<span style={{background:"#EBF5FF",color:"#0A6EBD",borderRadius:20,padding:"2px 10px",fontSize:12,fontWeight:600}}>{d.type}</span>,fmt(d.date),d.url&&d.url.length>3?<a href={d.url} target="_blank" rel="noreferrer" style={{color:OR,fontWeight:600,fontSize:13}}>Ver ↗</a>:<span style={{color:"#bbb"}}>—</span>]},
+    };
+    const cfg=cfgMap[privTab];if(!cfg)return null;
+    return(
+      <div>
+        <SectionHdr title={cfg.title} btn onAdd={()=>setModal({section:privTab,item:null})}/>
+        {!cfg.rows.length?<EmptyState text="Sin registros."/>:
+        <Tbl><thead><tr>{cfg.cols.map(c=><TH key={c}>{c}</TH>)}<TH>Acciones</TH></tr></thead>
+        <tbody>{cfg.rows.map((r,i)=><tr key={r.id} style={{background:i%2?"#FAFBFD":WH}}>
+          {cfg.cells(r).map((c,j)=><TD key={j}>{c}</TD>)}
+          <TD><AdminBtns section={privTab} item={r}/></TD>
+        </tr>)}</tbody></Tbl>}
+      </div>
+    );
+  }
+
+  // ── Sección pública ───────────────────────────────────────
+  function PublicContent(){
+    if(pubTab==="proyectos")return(
+      <div>
+        <SectionHdr title={`Proyectos de Ley (${data.projects.length})`}/>
+        {!data.projects.length?<EmptyState text="No hay proyectos registrados."/>:
+        <Tbl><thead><tr><TH>Título</TH><TH>Estado</TH><TH>Fecha</TH><TH>Enlace</TH></tr></thead>
+        <tbody>{data.projects.map((p,i)=><tr key={p.id} style={{background:i%2?"#FAFBFD":WH}}>
+          <TD><div style={{fontWeight:600,color:DB,marginBottom:3}}>{p.title}</div><div style={{color:"#777",fontSize:12}}>{p.description}</div></TD>
+          <TD><Badge status={p.status}/></TD><TD>{fmt(p.date)}</TD>
+          <TD>{p.url&&p.url.length>3?<a href={p.url} target="_blank" rel="noreferrer" style={{color:OR,fontWeight:600,fontSize:13}}>Ver proyecto ↗</a>:<span style={{color:"#bbb"}}>—</span>}</TD>
+        </tr>)}</tbody></Tbl>}
+      </div>
+    );
+    if(pubTab==="sessions")return(
+      <div>
+        <SectionHdr title={`Sesiones Realizadas (${data.sessions.length})`}/>
+        {!data.sessions.length?<EmptyState text="No hay sesiones."/>:
+        <Tbl><thead><tr><TH>Fecha</TH><TH>Tema</TH><TH>Resultado</TH></tr></thead>
+        <tbody>{data.sessions.map((s,i)=><tr key={s.id} style={{background:i%2?"#FAFBFD":WH}}>
+          <TD><span style={{fontWeight:600,color:DB}}>{fmt(s.date)}</span></TD>
+          <TD>{s.topic}</TD><TD><span style={{color:"#1a6b35",fontSize:13}}>✓ {s.result}</span></TD>
+        </tr>)}</tbody></Tbl>}
+      </div>
+    );
+    if(pubTab==="agenda")return(
+      <div>
+        <SectionHdr title="Próxima Agenda"/>
+        {!data.agenda.length?<EmptyState text="Sin eventos en agenda."/>:
+        <div style={{display:"flex",flexDirection:"column",gap:12}}>
+          {data.agenda.map(a=><div key={a.id} style={{background:WH,borderRadius:12,padding:"16px 20px",boxShadow:"0 2px 8px rgba(0,0,0,0.06)",borderLeft:`5px solid ${OR}`,display:"flex",gap:16,alignItems:"flex-start"}}>
+            <div style={{background:DB,color:WH,borderRadius:10,padding:"8px 12px",textAlign:"center",minWidth:54}}>
+              <div style={{fontSize:18,fontWeight:800}}>{a.date&&a.date.split("-")[2]}</div>
+              <div style={{fontSize:11,opacity:0.8}}>{a.date&&MONTHS[parseInt(a.date.split("-")[1])-1]}</div>
+            </div>
+            <div><div style={{fontWeight:700,color:DB,marginBottom:4}}>{a.topic}</div>
+            <div style={{color:"#888",fontSize:13}}>🕐 {a.time} · 📍 {a.location}</div></div>
+          </div>)}
+        </div>}
+      </div>
+    );
+    if(pubTab==="documents")return(
+      <div>
+        <SectionHdr title={`Documentos Publicados (${data.documents.length})`}/>
+        {!data.documents.length?<EmptyState text="No hay documentos."/>:
+        <Tbl><thead><tr><TH>Título</TH><TH>Tipo</TH><TH>Fecha</TH><TH>Enlace</TH></tr></thead>
+        <tbody>{data.documents.map((d,i)=><tr key={d.id} style={{background:i%2?"#FAFBFD":WH}}>
+          <TD><span style={{fontWeight:600}}>📄 {d.title}</span></TD>
+          <TD><span style={{background:"#EBF5FF",color:"#0A6EBD",borderRadius:20,padding:"2px 10px",fontSize:12,fontWeight:600}}>{d.type}</span></TD>
+          <TD>{fmt(d.date)}</TD>
+          <TD>{d.url&&d.url.length>3?<a href={d.url} target="_blank" rel="noreferrer" style={{color:OR,fontWeight:600,fontSize:13}}>Descargar ↗</a>:<span style={{color:"#bbb"}}>—</span>}</TD>
+        </tr>)}</tbody></Tbl>}
+      </div>
+    );
+    if(pubTab==="mapa")return(
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+        <h3 style={{margin:0,color:DB,fontSize:16,fontWeight:700}}>🗺️ Mapa de Conflictividad Social</h3>
+        <a href="https://www.google.com/maps/d/viewer?mid=1unp91SzPG-u09Ad2D2Wmd8MIAvh3ZnA" target="_blank" rel="noreferrer"
+          style={{background:OR,color:WH,textDecoration:"none",borderRadius:8,padding:"7px 14px",fontWeight:700,fontSize:13}}>
+          Abrir en Google Maps ↗
+        </a>
+      </div>
+    );
+    return null;
+  }
+
+  if(loading)return(
+    <div style={{display:"flex",alignItems:"center",justifyContent:"center",height:"100vh",background:DB,color:WH,flexDirection:"column",gap:12}}>
+      <div style={{fontSize:32}}>⚖️</div><div style={{fontSize:16}}>Cargando...</div>
+    </div>
+  );
+
+  return(
+    <div style={{background:BG,minHeight:"100vh"}}>
+      {/* Header */}
+      <div style={{background:DB,color:WH,padding:"0 20px",display:"flex",alignItems:"stretch",justifyContent:"space-between",boxShadow:"0 2px 10px rgba(0,0,0,0.2)",minHeight:64}}>
+        <div style={{display:"flex",alignItems:"center",gap:12}}>
+          <div style={{background:OR,borderRadius:10,width:40,height:40,display:"flex",alignItems:"center",justifyContent:"center",fontSize:22}}>⚖️</div>
+          <div>
+            <div style={{fontWeight:800,fontSize:14,lineHeight:1.2}}>Comisión de Gobierno, Justicia y Derecho</div>
+            <div style={{fontSize:11,opacity:0.75}}>de la Juventud Otro Camino</div>
+          </div>
+        </div>
+        <div style={{display:"flex",alignItems:"center",gap:8}}>
+          {role==="public"&&<>
+            <button onClick={()=>{setLoginType("comisionado");setShowLogin(true);}} style={{background:"rgba(255,255,255,0.12)",border:"1px solid rgba(255,255,255,0.25)",color:WH,borderRadius:8,padding:"6px 13px",cursor:"pointer",fontSize:12,fontWeight:600}}>👥 Comisionados</button>
+            <button onClick={()=>{setLoginType("admin");setShowLogin(true);}} style={{background:OR,border:"none",color:WH,borderRadius:8,padding:"6px 13px",cursor:"pointer",fontSize:12,fontWeight:700}}>🔒 Admin</button>
+          </>}
+          {role!=="public"&&<>
+            <span style={{fontSize:12,opacity:0.75}}>{isAdmin?"🛡️ Administrador":"👥 Comisionado"}</span>
+            <button onClick={()=>setRole("public")} style={{background:"rgba(255,255,255,0.15)",border:"1px solid rgba(255,255,255,0.3)",color:WH,borderRadius:8,padding:"6px 13px",cursor:"pointer",fontSize:12}}>← Salir</button>
+          </>}
+        </div>
+      </div>
+      <div style={{height:5,background:`linear-gradient(90deg,${OR},#FFAA55)`}}/>
+
+      <div style={{maxWidth:980,margin:"0 auto",padding:"22px 16px"}}>
+        {isCom&&<>
+          <div style={{background:`linear-gradient(135deg,${DB},${LB})`,color:WH,borderRadius:12,padding:"14px 20px",marginBottom:20,display:"flex",alignItems:"center",gap:12,boxShadow:"0 4px 14px rgba(13,43,94,0.25)"}}>
+            <span style={{fontSize:24}}>{isAdmin?"🛡️":"🏛️"}</span>
+            <div>
+              <div style={{fontWeight:700,fontSize:15}}>{isAdmin?"Panel Administrativo":"Área Privada – Comisionados"}</div>
+              <div style={{fontSize:12,opacity:0.8}}>{isAdmin?"Acceso completo a todas las secciones":"Actas · Documentos · Comunicaciones · Calendario"}</div>
+            </div>
+          </div>
+          <div style={{background:WH,borderRadius:14,padding:"22px 22px 26px",boxShadow:"0 2px 12px rgba(0,0,0,0.07)",marginBottom:24}}>
+            <TabBar tabs={PRIV_TABS} active={privTab} onSelect={setPrivTab}/>
+            <PrivateContent/>
+          </div>
+        </>}
+
+        <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:16}}>
+          <div style={{flex:1,height:1,background:"#dde3ec"}}/>
+          <span style={{color:"#999",fontSize:12,fontWeight:600,textTransform:"uppercase",letterSpacing:0.5}}>Información Pública</span>
+          <div style={{flex:1,height:1,background:"#dde3ec"}}/>
+        </div>
+        <div style={{display:"flex",gap:12,marginBottom:22,flexWrap:"wrap"}}>
+          <StatCard label="Proyectos de Ley"   value={data.projects.length}  icon="📋"/>
+          <StatCard label="Sesiones Realizadas" value={data.sessions.length}  icon="🗓️"/>
+          <StatCard label="Eventos en Agenda"   value={data.agenda.length}    icon="📌"/>
+          <StatCard label="Documentos Públicos" value={data.documents.length} icon="📄"/>
+        </div>
+        <div style={{background:WH,borderRadius:14,padding:"22px 22px 26px",boxShadow:"0 2px 12px rgba(0,0,0,0.07)"}}>
+          <TabBar tabs={PUB_TABS} active={pubTab} onSelect={setPubTab}/>
+          <PublicContent/>
+        </div>
+        <div style={{textAlign:"center",marginTop:22,color:"#aaa",fontSize:12}}>
+          Comisión de Gobierno, Justicia y Derecho de la Juventud Otro Camino · {new Date().getFullYear()}
+        </div>
+      </div>
+
+      <LoginModal show={showLogin} loginType={loginType} pw={pw} onSuccess={r=>{setRole(r);setShowLogin(false);}} onClose={()=>setShowLogin(false)}/>
+      <EditModal modal={modal} onSave={handleSave} onClose={()=>setModal(null)}/>
+      <ActaModal actaId={viewActa} actas={data.actas} onClose={()=>setViewActa(null)}/>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
